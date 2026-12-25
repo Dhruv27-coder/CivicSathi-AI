@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CivicSathi AI">
+  <rect width="64" height="64" rx="14" fill="#0b1626" />
+  <g fill="none" stroke="#ef8a4e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 24 32 12l20 12" />
+    <path d="M16 29h32" />
+    <path d="M20 29v17M28 29v17M36 29v17M44 29v17" />
+    <path d="M14 50h36" />
+  </g>
+</svg>

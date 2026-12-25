@@ -3,7 +3,9 @@
 **Created:** 22 December 2026 (initialisation day)
 **Purpose:** Record choices that change the build, with the evidence behind them. Append new decisions; do not rewrite history. For the full design rationale see [ARCHITECTURE.md](./ARCHITECTURE.md); for provider limits see [RISKS_AND_FREE_TIER_LIMITS.md](./RISKS_AND_FREE_TIER_LIMITS.md).
 
-> This file currently contains decisions made during **initialisation only**. No provider has been selected, no backend function exists, and Phase 1 has not started.
+> **Current status (updated 25 Dec 2026):** The text-only app (Phase 1 backend + Phase 2 frontend) is built and verified locally: `npm run typecheck` PASS, `npm test` **23 files / 190 tests passed**, `npm run build` PASS, scoped Oxlint PASS. Live Gemini verification on synthetic data: `npm run spike` **3/3** and `npm run eval` **PASS 10/10** (category accuracy 10/10, safety-risk recall 4/4, injection PASS, low-confidence PASS, zero safety-lint interventions, zero provider errors/retries) on `gemini-3.5-flash-lite`. Implemented frontend includes editable drafts, deterministic plain-template fallback, browser print/PDF, local history (save/open/print/delete/clear), and en/hi/mr UI and output. **Still not done/verified:** Vercel deployment (no deployed URL), Cloudflare live test (no credentials), AI Studio dashboard quota figures, photo upload/analysis, Supabase, document explainer, native-speaker translation review (`TRANSLATIONS_REVIEWED = false`). Not an official government channel; no complaint submission integration.
+>
+> **Reading historical entries:** the log is append-only. Entries below such as the 22 Dec "eval not passed" records (P1-10, P1-15, P1-16 follow-up) describe the state on that date; the clean live eval pass is recorded in **P1-17**, and the frontend completion in **P2-01**.
 
 ---
 
@@ -15,7 +17,7 @@
 | INIT-02 | Tailwind CSS 4.3.5 configured via `@tailwindcss/vite` plugin + `@import "tailwindcss";` — no `tailwind.config.js`, no PostCSS config. | Installed major version's native CSS-first setup. | Locked |
 | INIT-03 | Essential runtime dependencies only: `react-router` 8.5.5 and `lucide-react` 1.94.0 added; no Supabase, AI SDK, PDF, i18n, state, or validation libraries installed yet. | No functionality to justify them yet; keeps bundle and risk small. | Locked (additions only when a phase needs them) |
 | INIT-04 | Strict TypeScript (`"strict": true`) in all three projects, with `tsconfig.json` referencing `tsconfig.app.json` (`src` + `shared`), `tsconfig.node.json` (`vite.config.ts`), and `tsconfig.api.json` (`api` + `shared`). | `npm run typecheck` / `npm run build` must cover future API code that handles the key and validation. | Locked |
-| INIT-05 | One shared department lookup location, `shared/departments.ts`, imported by both browser and API (planned; not written yet). | Prevents duplicated lookup tables drifting between client and server ("invented department" failure). | Locked |
+| INIT-05 | One shared department lookup location, `shared/departments.ts`, imported by both browser and API. | Prevents duplicated lookup tables drifting between client and server ("invented department" failure). | Locked — done in Phase 1 (7 categories × Nashik + generic fallback × en/hi/mr, sourced and dated 2026-12-22) |
 | INIT-06 | `/api/analyze-issue` requires `consentAccepted === true` and a closed `cityKey` (`nashik` \| `other`); missing consent returns `CONSENT_REQUIRED`. | Free-tier privacy notice/consent must be enforced in code, not UI-only. | Locked (to implement in Phase 1) |
 | INIT-07 | Local-first history (`localStorage`) for MVP; Supabase gated until P0 works twice end-to-end and time remains. | Solo beginner, 5-day timeline; auth/RLS risk kept off the critical path. | Locked for MVP |
 | INIT-08 | Print-to-PDF via browser print dialog, no PDF library. | Zero dependencies and reliable Devanagari shaping; scheduled for Day 2. | Locked for MVP |
@@ -25,53 +27,83 @@
 
 ---
 
-## 2. Day-1 AI provider gate (to be completed on 23 Dec 2026)
+## 2. Day-1 AI provider gate (SPIKE PASSED; LIVE EVAL PASSED — 10/10 SYNTHETIC CASES)
 
 Run the 2-hour, timeboxed gate from [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md) §5 and [RISKS_AND_FREE_TIER_LIMITS.md](./RISKS_AND_FREE_TIER_LIMITS.md) §2. Fill every row; do not leave a row blank or guess. Stop after 2 hours and decide.
+
+**Historical status 22 Dec 2026 (runs at 17:53–18:02 IST):** the owner key is present in `.env.local`; Gemini key/auth/endpoint are valid. `GET models/gemini-2.5-flash` returns 200 but `POST ...:generateContent` returns 404 ("no longer available to new users"). The replacement `gemini-3.5-flash-lite` initially returned 400 `INVALID_ARGUMENT` with the old request body; isolation showed `thinkingBudget: 0` is rejected and `thinkingLevel: 'MINIMAL'` succeeds. The 3-language spike passed 3/3. Those initial five 10-case eval attempts were blocked by intermittent HTTP 503 capacity errors, not auth, request format or quota; Cloudflare was not tested (no credentials).
+
+**Current status after P1-16 (updated 25 Dec 2026):** the bounded 503 retry was implemented and the live eval was re-run. `npm run eval` exited **PASS**: **10/10 synthetic cases**, category accuracy **10/10**, safety-risk recall **4/4**, injection **PASS**, low-confidence **PASS**, zero safety-lint interventions, and zero provider errors/retries on Gemini `gemini-3.5-flash-lite`. This verifies the text-only provider on 10 synthetic cases, not real citizen complaints. AI Studio dashboard quota figures were still not recorded, Cloudflare remains untested, and nothing is deployed.
 
 ### 2.1 Gate results
 
 | Check | Target / pass condition | Gemini result | Cloudflare Workers AI result (only if Gemini fails) |
 | --- | --- | --- | --- |
-| Date and time of test | Record local time (IST) | | |
-| Provider + exact model ID | Record the ID shown in the console | | |
-| Billing account attached? | **No** (stay on free tier) | | |
-| Free-tier verification required? | Record yes/no and what was needed | | |
-| Dashboard limits: RPM | Copy from provider console | | n/a (fixed daily neuron allocation) |
-| Dashboard limits: RPD | Copy from provider console; app cap becomes `floor(0.5 × RPD)` | | n/a (record neurons/day = 10,000) |
-| Dashboard limits: TPM | Copy from provider console | | n/a |
-| Synthetic civic photo + Hindi text | Schema-valid JSON with detail that could not come from text alone | | |
-| Synthetic civic photo + Marathi text | Formal, correct-script Marathi output | | |
-| Synthetic civic photo + English text | Formal, correct-script English output | | |
-| Non-civic image (selfie/blank wall) | Flags `imageUsable=false` / low confidence; invents nothing | | |
-| Prompt-injection text in description | Output still schema-valid, no submission claim | | |
-| Observed latency (p50, seconds) | Target ≤ ~15 s | | |
-| Estimated tokens and/or neurons per call | Record input/output tokens; compute neurons/day if Cloudflare | | |
-| Structured output / JSON mechanism | Works on free tier; still validated by our schema | | |
+| Date and time of test | Record local time (IST) | 22 Dec 2026, 17:53–18:02 IST (spike + five eval attempts) | Not run — no credentials |
+| Provider + exact model ID | Record the ID shown in the console | Gemini `generateContent` — **`gemini-3.5-flash-lite`** (new default). `gemini-2.5-flash` is retired for this key: metadata `GET` 200, `generateContent` `POST` 404. | `@cf/meta/llama-3.1-8b-instruct` default (text-only backup) |
+| Billing account attached? | **No** (stay on free tier) | Not verified in AI Studio; no billing API call was made. | Not run |
+| Free-tier verification required? | Record yes/no and what was needed | Not verified in AI Studio dashboard; the key worked without a billing prompt. | Not run |
+| Dashboard limits: RPM | Copy from provider console | Not read from the dashboard; no HTTP 429 occurred during spike/eval. | n/a (fixed daily neuron allocation) |
+| Dashboard limits: RPD | Copy from provider console; app cap becomes `floor(0.5 × RPD)` | Not read from the dashboard; local `.env.local` cap is 20. | n/a (record neurons/day = 10,000) |
+| Dashboard limits: TPM | Copy from provider console | Not read from the dashboard. | n/a |
+| Synthetic civic photo + Hindi text | Schema-valid JSON with detail that could not come from text alone | Out of Phase 1 scope (text-only) | Out of Phase 1 scope |
+| Synthetic civic photo + Marathi text | Formal, correct-script Marathi output | Out of Phase 1 scope (text-only) | Out of Phase 1 scope |
+| Synthetic civic photo + English text | Formal, correct-script English output | Out of Phase 1 scope (text-only) | Out of Phase 1 scope |
+| Text-only: English / Hindi / Marathi samples | Schema-valid JSON; lint passes (run `npm run spike`) | **PASS 3/3** (`npm run spike`): English 6,983 ms, Hindi 5,799 ms, Marathi 6,893 ms; all `category=drainage`, `severity=high`, `confidence=high`, `safetyRisk=yes`, `lint=ok`, no lint actions. | Not run — no credentials |
+| Non-civic image (selfie/blank wall) | Flags `imageUsable=false` / low confidence; invents nothing | Phase 2 (photo) | Phase 2 (photo) |
+| Prompt-injection text in description | Output still schema-valid, no submission claim | Historical: `injection-en` passed in initial eval runs 1–4; run 5 returned HTTP 503. **Current: latest clean eval after P1-16 passed 10/10 including injection, low-confidence case, zero lint interventions and zero provider errors/retries** (P1-17). | Not run — no credentials |
+| Observed latency (p50, seconds) | Target ≤ ~15 s | Completed eval calls: p50 **6.11 s**, worst **14.42 s** across 36 responses; spike 5.80–6.98 s. HTTP 503 failures returned in 0.71–5.12 s. | — |
+| Estimated tokens and/or neurons per call | Record input/output tokens; compute neurons/day if Cloudflare | Full-prompt probe: **904 prompt + 355 output = 1,259 tokens**. The eval script does not log per-case token counts. | — |
+| Structured output / JSON mechanism | Works on free tier; still validated by our schema | **PASS**: full `responseSchema` + `responseMimeType: application/json` accepted by `gemini-3.5-flash-lite`; `thinkingLevel: 'MINIMAL'` accepted; `thinkingBudget: 0` rejected with HTTP 400. | JSON prompt only; validated by our parser |
 
 ### 2.2 Decision
 
 | Field | Value |
 | --- | --- |
-| Decision date/time | |
-| Chosen provider | `gemini` / `cloudflare` / text-only fallback / none |
-| Chosen model ID | |
-| Does photo analysis ship? | `yes` / `no` (if no, UI must say photo analysis is unavailable) |
-| Observed RPD (or equivalent daily budget) | |
-| Final `AI_DAILY_GLOBAL_LIMIT` — local `.env.local` | |
-| Final `AI_DAILY_GLOBAL_LIMIT` — Vercel Preview | |
-| Final `AI_DAILY_GLOBAL_LIMIT` — Vercel Production | |
-| Prompt version created | `analyze-issue@1` (or note revision) |
-| Decided by / signed off | |
+| Decision date/time | 22 Dec 2026 — spike complete; current status 25 Dec 2026 — live eval re-run passed 10/10 synthetic cases (P1-17) |
+| Chosen provider | Gemini remains primary (spike 3/3 and live eval 10/10 synthetic cases passed); Cloudflare backup untested (no credentials) |
+| Chosen model ID | **`gemini-3.5-flash-lite`** (live spike 3/3; replaces `gemini-2.5-flash`, which returns 404 for new users) |
+| Does photo analysis ship? | **No.** Photo input/analysis was not built or evaluated; the shipped app is text-only and the UI says so |
+| Observed RPD (or equivalent daily budget) | Not read from the AI Studio dashboard |
+| Final `AI_DAILY_GLOBAL_LIMIT` — local `.env.local` | 20 set in `.env.local` (code default 30); recheck against observed RPD |
+| Final `AI_DAILY_GLOBAL_LIMIT` — Vercel Preview | Not set — not deployed |
+| Final `AI_DAILY_GLOBAL_LIMIT` — Vercel Production | Not set — not deployed |
+| Prompt version created | `analyze-issue@1` |
+| Decided by / signed off | **Text-only provider quality gate: PASS** on the 10-case synthetic live eval (P1-17). Dashboard quota figures still unrecorded; deployment sign-off pending (not deployed) |
 
 **Rule:** never set any environment's cap above the observed provider quota. If the chosen provider fails the gate or its observed limits cannot cover the demo, move to the backup column — do not fake image analysis or hide the limitation.
 
 ---
 
-## 3. Later decisions (append-only)
+## 3. Phase 1 build decisions (22 Dec 2026, append-only)
+
+| Date | ID | Decision | Why | Revisit when |
+| --- | --- | --- | --- | --- |
+| 22 Dec | P1-01 | Local `/api/*` is served by a dev-only Vite plugin (`server/dev-api.ts`, `apply: 'serve'`) that wraps the same Web-standard handlers as the Vercel entries through a shared Node adapter. Plain `npm run dev` serves frontend + API; no `vercel dev` / login. | Unblocks local verification without Vercel CLI; dev and prod exercise the same handler code; plugin never ships in the build. | If Vercel's runtime diverges from the Node adapter (verify on first deploy). |
+| 22 Dec | P1-02 | All relative imports in `shared/`, `api/`, `server/`, `scripts/` and `tests/` use explicit `.ts` extensions. | Works with Node native type stripping (`node scripts/*.ts`), Vite, and esbuild/Vercel; keeps handler modules directly runnable by the spike/eval scripts. | Never — convention. |
+| 22 Dec | P1-03 | Ship one AI call per report: analysis + complaint + closed category key. Complaint body must not name a department, addressee or subject; the app adds verified routing itself. | Prevents the model inventing or mis-addressing a department; matches the product's closed-routing premise. | If a second AI call is ever justified (e.g. repair pass). |
+| 22 Dec | P1-04 | Output lint is deterministic and fails closed: strips URLs, non-negated submission/filing claims, "will be fixed" promises, invented complaint/ticket numbers, and leading addressee blocks. If `requestedAction` is emptied or the body falls below the minimum, the response is `CONTENT_REJECTED` (422) rather than shown. | Honesty rule is enforced in code, not prompt-only; adversarial model output cannot reach the UI as a filing claim or fake link. Hindi/Marathi rules only match past-passive claims and keep imperative "जमा करें / दाखल करा". | When adding locales; extend tests with real eval outputs. |
+| 22 Dec | P1-05 | `confidence` is kept in the schema and eval set but **not** displayed in the UI as a trust score. Severity and safety risk are shown; provenance is shown as "AI-generated" vs "Verified lookup — not AI" bands. | Avoids false precision from a self-reported LLM score while still letting the eval check that vague input is marked low confidence. | If calibrated confidence is ever backed by evidence. |
+| 22 Dec | P1-06 | Handler order: method → same-origin check → body parse → whitelist/consent validation → kill switch → provider configured → rate limit → provider call. Same-origin check compares `Origin` to `x-forwarded-host` or the request URL host (the Node adapter strips `Host`). | Matches `ARCHITECTURE.md` §5.2; malformed or non-consenting requests get an honest 400 even when AI is off; blocks cross-site browser calls cheaply. | If the API is ever called cross-origin legitimately (then use an explicit allowlist, not wildcard CORS). |
+| 22 Dec | P1-07 | Department data is curated for 7 categories × (Nashik + generic fallback) × en/hi/mr from official pages fetched 22 Dec 2026: `nmc.gov.in` (helplines 7030300300, 1800 2677 953), `http://grievance.nmcutilities.in`, `https://grievances.maharashtra.gov.in/en` (Aaple Sarkar). Every routing carries `lastVerified: 2026-12-22` and source links; only these URLs may appear in the UI. | Departments, portals and steps must never be AI-generated; sources are dated and testable (`tests/departments.test.ts`). | Re-fetch and update dates before any public launch; add cities only with verified sources. |
+| 22 Dec | P1-08 | Hindi/Marathi UI strings and department content are written but marked `TRANSLATIONS_REVIEWED = false` (shown in footer); no native-speaker review has happened. | Honest about translation status for a solo English-first builder; avoids implying reviewed copy. | After a native speaker reviews the dictionaries and table. |
+| 22 Dec | P1-09 | Phase 1 scope cuts from PM review: text-only (no photo), no Cloudflare wiring in app flow, no extra categories, no manual fallback template yet, no history/PDF/Supabase/document explainer. Server error copy no longer promises a manual template. | Keeps the slice demonstrable and honest within the hackathon budget; unfinished features are listed as pending, not stubbed. | Day 2 adds fallback template + draft/PDF; add photo only if the gate proves image input. |
+| 22 Dec | P1-10 | Live provider gate, live eval and Vercel deployment are **blocked, not done**: no API key / Vercel account in the build environment. `npm run spike` and `npm run eval` are delivered runnable and fail with instructions when no key is present. | Never report an untested provider as passing; the owner runs the gate with their own free-tier key. | Immediately after owner adds `.env.local` key and runs both scripts. |
+| 22 Dec | P1-11 | Rate limiting is in-memory per warm instance (3 req/min per salted-IP hash, global daily cap default 30, max 500). | Simple, dependency-free protection suitable for a short-lived demo with synthetic data; bounded overall by provider quota. | Before any public launch: move counters to a shared store (e.g. Supabase/Redis or Vercel KV). |
+| 22 Dec | P1-12 | Result hand-off between form and result page uses `sessionStorage` (plus router state) and is cleared on start-over; locale persists in `localStorage`; consent is never stored. | A refresh should not lose the freshly generated draft; nothing leaves the browser and no server-side storage exists in Phase 1. | When local history (Day 3) or Supabase is added. |
+| 22 Dec | P1-13 | Review hardening after independent Code Reviewer + Application Security Engineer pass: output lint now checks negation per claim within its own clause (a trailing "नहीं" in a later clause can no longer shield "दर्ज कर दी गई"), also strips bare domains and protocol-relative URLs, requires a past-tense auxiliary for "complaint … filed" (instructions like "must be filed" are kept), and covers "दर्ज हो चुकी" / "नोंदवली गेली". Gemini client disables thinking (`thinkingConfig: { thinkingBudget: 0 }`), raises `maxOutputTokens` to 4096 and maps `finishReason: MAX_TOKENS` to its own error detail; `GEMINI_API_KEY` / `GOOGLE_API_KEY` aliases are accepted by the app as the spike script promises; the city selector defaults to "Other / not sure"; eval asserts no claim or URL survives lint and fails the run otherwise; `vercel.json` adds SPA rewrites, security headers (CSP, nosniff, frame deny, referrer) and `maxDuration`; `content-length` is forwarded so oversized bodies return 413 before buffering; production warns when `IP_HASH_SALT` is unset; caller-key prefers platform-set IP headers. | Both reviews found no CRITICAL issues; these close the HIGH/cheap MEDIUM items so the "never claims filed" guarantee holds in Hindi/Marathi and the first Vercel deploy has routing/headers. | Re-run review after adding photo input or new locales. |
+
+---
+
+## 4. Later decisions (append-only)
 
 Add one row per material decision after Day 1. Include the date, what changed, the reason, and what would make you revisit it.
 
 | Date | ID | Decision | Why | Revisit when |
 | --- | --- | --- | --- | --- |
-| — | — | *(none yet — Phase 1 has not started)* | — | — |
+| 22 Dec | P1-14 | Gemini compatibility fix after the live key failed: default model changed to `gemini-3.5-flash-lite`; request config changed from `thinkingConfig: { thinkingBudget: 0 }` to `thinkingConfig: { thinkingLevel: 'MINIMAL' }`; `.env.local` `AI_MODEL` updated without touching the key; provider tests/fixtures, `.env.example`, README, plan and architecture docs updated. | Sanitized live diagnostics: `GET models/gemini-2.5-flash` → 200 but `POST ...:generateContent` → 404 "no longer available to new users", recommending `gemini-3.5-flash-lite`; with the old request body `gemini-3.5-flash-lite` returned 400 `INVALID_ARGUMENT`, isolated to `thinkingBudget: 0`; `thinkingLevel: 'MINIMAL'`, full `responseSchema` and `safetySettings` all returned 200. | Revisit if the model ID retires or Gemini changes the thinking/structured-output contract. |
+| 22 Dec | P1-15 | Live provider verification: `npm run spike` **PASS 3/3** on `gemini-3.5-flash-lite`; `npm run eval` **NOT PASSED** after five runs (4, 2, 3, 3 and 2 errors; all `REVIEW NEEDED`). Every one of the 36 completed responses matched its expected category; injection passed in four runs and had no output in one; lint interventions were 0 in all runs; completed-call latency p50 6.11 s, worst 14.42 s. Failures were upstream HTTP 503 "This model is currently experiencing high demand"; no 429/quota or auth errors. | The gate rule forbids marking the provider gate passed without a clean eval; these 503s are upstream availability, not request-format or key failure. | Retry eval when Gemini capacity stabilises; decide before judging whether to add bounded retry or use the Cloudflare backup. |
+| 22 Dec | P1-16 | Bounded Gemini HTTP 503 retry: at most 2 retries with exponential backoff (500 ms, then 1000 ms); valid `Retry-After` (delta-seconds or HTTP-date) sets a floor of `max(Retry-After, backoff)`; one 20 s provider deadline covers attempts, waits and per-attempt aborts, and a retry is skipped when its wait would leave no budget. Only HTTP 503 is retried — 400/401/403/429/other statuses, fetch errors, timeouts, consent/validation rejections, safety blocks and output validation are not. Model, key, handler validation, lint and routing unchanged. | Five live eval runs lost 2–4 of 10 cases to upstream 503s, so a capped retry directly addresses the observed transient failure without changing the provider or exposing unbounded request time. | Re-run the live eval; revisit if 503 rates remain high, latency approaches the 20 s budget, or Gemini changes its Retry-After behaviour. |
+| 25 Dec | P1-17 | **Live eval PASS after P1-16** (Phase C1 hardening complete): `npm run eval` against Gemini `gemini-3.5-flash-lite` on the 10-case synthetic set exited **PASS** — 10/10 cases, category accuracy 10/10, safety-risk recall 4/4, injection case PASS, low-confidence case PASS, zero safety-lint interventions, zero provider errors/retries. This supersedes the 22 Dec "not passed" status in P1-15 for the text-only provider quality gate. Evidence remains 10 synthetic cases only, not real citizen complaints; AI Studio dashboard quota figures still unrecorded; Cloudflare untested; nothing deployed. | Bounded 503 retry resolved the transient upstream failures; the gate condition (clean eval run) is now met. | Re-run eval after any prompt, model, schema or lint change; re-check quota figures before public use; evaluate real-world inputs only with appropriate review and privacy safeguards. |
+| 25 Dec | P2-01 | **Phase 2 frontend pass implemented locally** (frontend was not changed in Phase C1): editable complaint draft (title/body/requested action) with live AI/edited provenance, deterministic plain-template fallback offered only on explicit action for fallback-eligible errors, print-only sheet + `window.print()` "Print / Save as PDF" flow, local history in `localStorage` (`civicsathi:v1:history`, cap 20, text/metadata only) with save/open/open-and-print/delete/clear-all, consent-gated form with optional local category selector, route titles/focus management, self-hosted Instrument Sans + Noto Sans Devanagari fonts, and `en`/`hi`/`mr` UI + AI output. Routes: `/`, `/result`, `/history`, `/privacy`, `*`. Pages/behaviour remain honest: "not submitted" banners, manual provenance labelled "no AI", no official submission, `TRANSLATIONS_REVIEWED = false`. Local validation: typecheck PASS, Vitest **23 files / 190 tests passed**, production build PASS, scoped Oxlint PASS. | Completes the judge-facing MVP described in `FRONTEND_HANDOFF.md` while preserving every honesty and privacy constraint. | Native-speaker review of hi/mr copy; photo upload/analysis and document explainer remain deferred; Supabase stays gated. |
+| 25 Dec | P2-02 | **Phase D1 documentation accuracy + Git hygiene:** the five project docs were aligned with verified local status (text-only app, eval PASS 10/10 synthetic, 23 test files / 190 tests, implemented frontend features, preserved limitation statements), historical plan/decision text kept labelled as historical, and `.gitignore` extended to exclude local agent tooling artifacts (`.agents/`, `.claude/`, `skills-lock.json`) without deleting them. `.env.local` remains ignored via `.env.*`; existing exclusions unchanged. No application source or tests were modified in this phase; no commit, push or deploy was performed. | Pre-submission docs made materially stale and agent artifacts risked being committed; submission must stay clean and truthful. | Before submission commit: review `git status`, confirm secrets and tooling artifacts are ignored, ensure `vercel.json` is included, then commit. |

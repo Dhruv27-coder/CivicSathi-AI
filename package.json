@@ -8,7 +8,11 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "spike": "node scripts/spike.ts",
+    "eval": "node scripts/eval.ts"
   },
   "dependencies": {
     "lucide-react": "^1.94.0",
@@ -25,6 +29,7 @@
     "oxlint": "^1.98.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
   }
 }

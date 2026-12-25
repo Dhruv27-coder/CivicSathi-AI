@@ -20,6 +20,11 @@ dist-ssr
 # Vercel CLI
 .vercel
 
+# Local agent / tooling artifacts (never part of the submission)
+.agents/
+.claude/
+skills-lock.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

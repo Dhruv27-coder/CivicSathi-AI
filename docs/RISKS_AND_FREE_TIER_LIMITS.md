@@ -162,13 +162,13 @@ The API key is shared by every visitor to the deployed app. A single abusive scr
 
 | Control | Provisional value | Rule |
 | --- | --- | --- |
-| Calls per report | **1** (analysis + draft + category selection in one request) | No automatic client retries; no streaming; one bounded server retry on 429/5xx only |
+| Calls per report | **1** (analysis + draft + category selection in one request) | No automatic client retries; no streaming; Gemini retries HTTP 503 only (max 2, exponential backoff + `Retry-After`, within the 20 s provider budget); 429 is not retried |
 | Global daily cap | **30** until the spike; then **≤ 50 % of the provider RPD observed in the dashboard** | Example: if AI Studio shows 100 RPD, cap at ≤ 50/day. If it shows 20 RPD, cap at ≤ 10/day and budget them |
 | Per browser session | 3/day | Session identifier is a random client ID used only for limiting — not a security boundary |
 | Per IP | Burst limit only, e.g. 3 requests/minute — no tight per-IP daily cap | **A tight per-IP daily cap can block judges on shared venue Wi-Fi.** The global cap is the real protection |
 | Per user (Supabase phase only) | 6/day | Durable counters in `ai_usage` |
 | Kill switch | `AI_ENABLED=false` | Immediately stops AI calls; UI shows the manual template |
-| Timeout | ~25 s provider call with `AbortController`; cap `maxOutputTokens` | Prevents hung requests and runaway output cost |
+| Timeout | 20 s shared provider budget with `AbortController` (including up to two 503 retries); cap `maxOutputTokens` | Prevents hung requests and runaway output cost |
 | Environment scoping | Separate `AI_DAILY_GLOBAL_LIMIT` values for local `.env.local`, Vercel Preview, and Vercel Production | Run the 8-of-10 routing eval (≥ 10 calls), three-language tests, unit-test smoke calls and rehearsals against a **local or Preview** scope with its own cap. Reserve the **Production** cap and quota for final demo runs and judging. Do not let a 30/day default cap strangle eval day |
 
 Without a shared store (MVP mode), per-instance counters are **best-effort** — a cold start resets them. That is acceptable only because the global cap and provider quota bound total burn; durable counters arrive with Supabase if that phase is reached.
@@ -238,7 +238,7 @@ Ratings: **L**ikelihood / **I**mpact = Low, Medium, High. "Early warning" is the
 | D1 | Devanagari (Hindi/Marathi) renders incorrectly in PDF or uses broken libs | M | H | Print-stylesheet + browser Save-as-PDF (no PDF library); self-hosted Noto Sans Devanagari (SIL OFL) with fallbacks; `lang="hi"`/`lang="mr"`; test real sentences with conjuncts (क्ष, त्र, ज्ञ), matras, and danda (।) in Chrome/Edge before freeze | Any missing glyphs, split conjuncts, or overlapping matras in print preview |
 | D2 | Print-to-PDF output differs across browsers and mobile | M | M | Explicit `@media print` rules; avoid fixed pixel heights; test Chrome/Edge desktop + one mobile browser; tell the user the exact steps ("Download PDF → Save as PDF") | Content clipped, blank second page, or app chrome printed |
 | D3 | `npm run dev` does not serve Vercel Functions (broken `/api/*` locally) | H (predictable) | M | From Phase 1 use `vercel dev` or a Vite dev proxy to the local function; document the local workflow in README | 404 on `/api/analyze-issue` during local dev |
-| D4 | Vercel Functions request-body limit or cold-start timeouts with base64 images | M | M | Compress before upload (longest edge ~1280 px, JPEG, target ≤1.5 MB pre-base64); verify the platform body limit in Phase 1; 25 s provider timeout; show a "taking longer than usual" state | 413/504 errors when testing with a real phone photo |
+| D4 | Vercel Functions request-body limit or cold-start timeouts with base64 images | M | M | Compress before upload (longest edge ~1280 px, JPEG, target ≤1.5 MB pre-base64); verify the platform body limit in Phase 1; 20 s shared provider budget; show a "taking longer than usual" state | 413/504 errors when testing with a real phone photo |
 | D5 | React Router deep links 404 on refresh in production | H (without config) | M | Add Vercel SPA rewrite once routes exist; test direct load + refresh on a nested URL on the deployed Preview | Refreshing `/complaints/123` returns a Vercel 404 |
 | D6 | Local storage quota errors or corrupted history data | L | L | Cap history (~20 records), store text/metadata only, wrap reads/writes in try/catch, validate stored shape on load | QuotaExceededError in console; blank history screen |
 | D7 | i18n drift: missing Hindi/Marathi keys or untranslated errors | M | M | Typed dictionaries (`satisfies Record<TranslationKey, string>`); key parity fails `tsc`; native-reader spot-check; all UI error codes mapped to translated messages | Any literal English string rendered under `hi`/`mr` |
@@ -268,7 +268,7 @@ The product must degrade honestly. Anything that is not a live provider response
 | Level | Trigger | What the user sees | What we never do |
 | --- | --- | --- | --- |
 | 0 — Live AI | Normal operation | AI-assisted analysis + draft, AI disclosure, confidence, routing from lookup table | — |
-| 1 — Transient failure | Timeout, 5xx, one 429 retry failed | Friendly, localised "AI assistance is unavailable right now" + **deterministic manual complaint template** built only from the user's own text + curated routing/checklist + "not submitted" footer. The template is **not** labelled as AI | Silently substitute canned text that looks AI-generated |
+| 1 — Transient failure | Timeout, 5xx, retries exhausted | Friendly, localised "AI assistance is unavailable right now" + **deterministic manual complaint template** built only from the user's own text + curated routing/checklist + "not submitted" footer. The template is **not** labelled as AI | Silently substitute canned text that looks AI-generated |
 | 2 — AI disabled / quota exhausted | `AI_ENABLED=false`, global/day cap reached, provider 429 on daily quota | Same manual template with a short reason ("daily AI limit reached — resets after …"); routing and checklist still work because they are deterministic | Retry loops, hidden fallbacks, or claiming AI wrote the template |
 | 3 — Demo environment emergency | Internet/provider outage on stage | Show the pre-recorded backup video / annotated screenshots, explicitly introduced as **"recorded demo — not live AI"**, then return to the manual template if the app itself is reachable | Presenting a recording or scripted output as live AI, or inventing ticket numbers |
 
